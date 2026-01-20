@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SLIPE - スライプ</title>
+    <style>
+        :root {
+            --bg-color: #1a1b26;
+            --text-color: #a9b1d6;
+            --accent-color: #7aa2f7;
+            --board-bg: #24283b;
+            --cell-bg: #414868;
+            --p1-color: #f7768e;
+            /* Red-ish */
+            --p2-color: #7dcfff;
+            /* Blue-ish */
+            --ui-bg: rgba(26, 27, 38, 0.95);
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+
+        * {
+            box-sizing: border-box;
+            touch-action: none;
+            /* Prevent browser zooming/scrolling */
+            user-select: none;
+            /* Prevent text selection */
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* Layout Container: Stack vertically */
+        #app-layout {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            max-width: 600px;
+            padding: 10px;
+            position: relative;
+        }
+
+        /* Header Area */
+        .header {
+            text-align: center;
+            background: var(--ui-bg);
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: var(--shadow);
+            margin-bottom: 20px;
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            letter-spacing: 2px;
+            color: var(--accent-color);
+        }
+
+        .status {
+            font-size: 0.9rem;
+            margin-top: 5px;
+            color: #cfc9c2;
+            min-height: 1.2em;
+        }
+
+        /* Board Area */
+        #board-wrapper {
+            flex-grow: 1;
+            /* Take available space */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 0;
+            /* Important for flex shrink */
+            margin-bottom: 10px;
+        }
+
+        canvas {
+            background-color: var(--board-bg);
+            border-radius: 12px;
+            box-shadow: var(--shadow);
+            cursor: pointer;
+            max-width: 100%;
+            max-height: 100%;
+        }
+
+        /* Controls Area (Footer) */
+        #controls-footer {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            padding-bottom: 10px;
+        }
+
+        #mobile-controls {
+            display: grid;
+            grid-template-areas:
+                ". up ."
+                "left . right"
+                ". down .";
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .d-btn {
+            width: 55px;
+            height: 55px;
+            background: var(--cell-bg);
+            border: 2px solid var(--accent-color);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: var(--accent-color);
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+        }
+
+        .d-btn:active {
+            transform: scale(0.95);
+            background: var(--accent-color);
+            color: var(--bg-color);
+        }
+
+        .d-btn.disabled {
+            opacity: 0.3;
+            pointer-events: none;
+            border-color: #565f89;
+        }
+
+        #btn-up {
+            grid-area: up;
+        }
+
+        #btn-down {
+            grid-area: down;
+        }
+
+        #btn-left {
+            grid-area: left;
+        }
+
+        #btn-right {
+            grid-area: right;
+        }
+
+        /* Rule Box */
+        .rule-box {
+            font-size: 0.8rem;
+            color: #6a7499;
+            text-align: center;
+            line-height: 1.4;
+            background: #1f2335;
+            padding: 8px 15px;
+            border-radius: 8px;
+            width: 100%;
+        }
+
+        /* Screens (Start/Modal) */
+        .overlay-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(26, 27, 38, 0.98);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+        }
+
+        .overlay-content {
+            background: var(--board-bg);
+            padding: 30px;
+            border-radius: 16px;
+            text-align: center;
+            border: 1px solid var(--accent-color);
+            box-shadow: 0 0 20px rgba(122, 162, 247, 0.3);
+            max-width: 90%;
+            width: 320px;
+        }
+
+        .overlay-title {
+            font-size: 2rem;
+            margin-bottom: 20px;
+            color: var(--text-color);
+        }
+
+        .btn-menu {
+            background: var(--cell-bg);
+            color: var(--accent-color);
+            border: 2px solid var(--accent-color);
+            margin: 8px 0;
+            padding: 12px;
+            font-size: 1.0rem;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+        }
+
+        .btn-menu:hover {
+            background: var(--accent-color);
+            color: var(--bg-color);
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Reset button small top right */
+        #btn-menu-back {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: transparent;
+            border: 1px solid var(--text-color);
+            color: var(--text-color);
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            z-index: 100;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="app-layout">
+        <button id="btn-menu-back">終了</button>
+
+        <div class="header">
+            <h1>SLIPE</h1>
+            <div class="status" id="status-text">モード選択中</div>
+        </div>
+
+        <div id="board-wrapper">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <div id="controls-footer">
+            <div id="mobile-controls">
+                <div class="d-btn" id="btn-up">▲</div>
+                <div class="d-btn" id="btn-left">◀</div>
+                <div class="d-btn" id="btn-right">▶</div>
+                <div class="d-btn" id="btn-down">▼</div>
+            </div>
+            <div class="rule-box">
+                コマは壁か他のコマにぶつかるまで滑ります。<br>
+                中央の親コマ(★)を盤面中央で<br>止めることができれば勝利です。
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Screen -->
+    <div id="start-screen" class="overlay-screen">
+        <div class="overlay-content">
+            <div class="overlay-title">SLIPE</div>
+            <button class="btn-menu" onclick="startGame('PVP')">ふたりで対戦 (PvP)</button>
+            <button class="btn-menu" onclick="startGame('CPU_1')">CPU Lv.1 (やさしい)</button>
+            <button class="btn-menu" onclick="startGame('CPU_2')">CPU Lv.2 (ふつう)</button>
+            <button class="btn-menu" onclick="startGame('CPU_3')">CPU Lv.3 (むずかしい)</button>
+        </div>
+    </div>
+
+    <!-- Result Modal -->
+    <div id="result-modal" class="overlay-screen hidden">
+        <div class="overlay-content">
+            <div class="overlay-title" id="modal-title">勝利！</div>
+            <button class="btn-menu" onclick="showStartScreen()">メニューへ戻る</button>
+            <button class="btn-menu" onclick="restartGame()">もう一度対戦</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Game Configuration
+         */
+        const BOARD_SIZE = 5;
+        const ANIMATION_SPEED = 0.2;
+        // Colors
+        const COLOR_P1 = '#f7768e'; // Red (Player)
+        const COLOR_P2 = '#7dcfff'; // Blue (CPU/Opponent)
+
+        const TYPES = { CHILD: 0, PARENT: 1 };
+        const PLAYERS = { P1: 1, P2: 2 };
+        const MODES = { PVP: 0, CPU_1: 1, CPU_2: 2, CPU_3: 3 };
+
+        // Globals
+        let canvas, ctx;
+        let width, height, cellSize;
+        let pieces = [];
+        let turn = PLAYERS.P1;
+        let selectedPiece = null;
+        let isAnimating = false;
+        let gameOver = false;
+        let currentMode = MODES.PVP;
+        let isCpuThinking = false;
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const MIN_SWIPE_DIST = 30; // px
+        let isDragging = false; // Add Drag State
+
+        /**
+         * Initialization
+         */
+        window.onload = () => {
+            canvas = document.getElementById('gameCanvas');
+            ctx = canvas.getContext('2d');
+
+            // Resize handler
+            window.addEventListener('resize', resize);
+            resize();
+
+            // Input listeners
+            setupInputs();
+
+            // UI Buttons
+            document.getElementById('btn-menu-back').onclick = showStartScreen;
+            document.querySelectorAll('.d-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => handleDirectionBtn(e.target.id));
+                btn.addEventListener('touchstart', (e) => { e.preventDefault(); handleDirectionBtn(e.target.id); });
+            });
+
+            // Start Screen is visible by default
+            updateButtons();
+
+            // Render loop
+            requestAnimationFrame(loop);
+        };
+
+        function resize() {
+            const wrapper = document.getElementById('board-wrapper');
+            // Reduce size slightly to fit rules
+            const availHeight = wrapper.clientHeight;
+            // const size = Math.min(wrapper.clientWidth, availHeight);
+            // Be safe
+            const size = Math.min(wrapper.clientWidth, Math.min(availHeight, window.innerHeight * 0.55));
+
+            canvas.width = size * 2; // Retina
+            canvas.height = size * 2;
+            canvas.style.width = `${size}px`;
+            canvas.style.height = `${size}px`;
+
+            width = canvas.width;
+            height = canvas.height;
+            cellSize = width / BOARD_SIZE;
+
+            draw();
+        }
+
+        function showStartScreen() {
+            document.getElementById('start-screen').classList.remove('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+            gameOver = true; // Stop game
+        }
+
+        function startGame(modeStr) {
+            switch (modeStr) {
+                case 'PVP': currentMode = MODES.PVP; break;
+                case 'CPU_1': currentMode = MODES.CPU_1; break;
+                case 'CPU_2': currentMode = MODES.CPU_2; break;
+                case 'CPU_3': currentMode = MODES.CPU_3; break;
+            }
+
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('result-modal').classList.add('hidden');
+            restartGame();
+        }
+
+        function restartGame() {
+            initGame();
+        }
+
+        function initGame() {
+            pieces = [];
+            turn = PLAYERS.P1;
+            gameOver = false;
+            selectedPiece = null;
+            isAnimating = false;
+            isCpuThinking = false;
+            document.getElementById('result-modal').classList.add('hidden');
+
+            updateStatus();
+
+            // Initial Setup 5x5
+            // P2 (Blue/Top)
+            pieces.push(createPiece(0, 0, PLAYERS.P2, TYPES.CHILD));
+            pieces.push(createPiece(1, 0, PLAYERS.P2, TYPES.CHILD));
+            pieces.push(createPiece(2, 0, PLAYERS.P2, TYPES.PARENT));
+            pieces.push(createPiece(3, 0, PLAYERS.P2, TYPES.CHILD));
+            pieces.push(createPiece(4, 0, PLAYERS.P2, TYPES.CHILD));
+
+            // P1 (Red/Bottom)
+            pieces.push(createPiece(0, 4, PLAYERS.P1, TYPES.CHILD));
+            pieces.push(createPiece(1, 4, PLAYERS.P1, TYPES.CHILD));
+            pieces.push(createPiece(2, 4, PLAYERS.P1, TYPES.PARENT));
+            pieces.push(createPiece(3, 4, PLAYERS.P1, TYPES.CHILD));
+            pieces.push(createPiece(4, 4, PLAYERS.P1, TYPES.CHILD));
+
+            draw();
+        }
+
+        function createPiece(x, y, owner, type) {
+            return {
+                id: Math.random().toString(36).substr(2, 9),
+                gridX: x, gridY: y,
+                vizX: x, vizY: y,
+                owner: owner, type: type
+            };
+        }
+
+        /**
+         * Logical Simulation (For AI and Move Validation)
+         */
+        function cloneState(pList) {
+            return JSON.parse(JSON.stringify(pList));
+        }
+
+        function getPieceAtLocal(pList, x, y) {
+            return pList.find(p => p.gridX === x && p.gridY === y);
+        }
+
+        // Returns { targetX, targetY, dist }
+        function simulateMove(pList, pieceIndex, dx, dy) {
+            const p = pList[pieceIndex];
+            let tx = p.gridX;
+            let ty = p.gridY;
+            let steps = 0;
+
+            while (true) {
+                let nx = tx + dx;
+                let ny = ty + dy;
+                if (nx < 0 || nx >= BOARD_SIZE || ny < 0 || ny >= BOARD_SIZE) break;
+                if (getPieceAtLocal(pList, nx, ny)) break;
+                tx = nx;
+                ty = ny;
+                steps++;
+            }
+            return { targetX: tx, targetY: ty, steps: steps };
+        }
+
+        function checkWin(pList) {
+            const center = Math.floor(BOARD_SIZE / 2);
+            const occupant = getPieceAtLocal(pList, center, center);
+            if (occupant && occupant.type === TYPES.PARENT) {
+                return occupant.owner;
+            }
+            return null;
+        }
+
+        /**
+         * CPU Logic
+         */
+        async function processCpuTurn() {
+            if (gameOver || turn !== PLAYERS.P2) return;
+            isCpuThinking = true;
+            updateStatus("CPU思考中...");
+
+            // Simulate delay for realism
+            await new Promise(r => setTimeout(r, 600));
+
+            let bestMove = null;
+
+            if (currentMode === MODES.CPU_1) {
+                bestMove = getRandomMove(PLAYERS.P2);
+            } else if (currentMode === MODES.CPU_2) {
+                bestMove = getHeuristicMove(PLAYERS.P2);
+            } else {
+                bestMove = getMinimaxMove(PLAYERS.P2, 4); // Depth 4
+            }
+
+            if (bestMove) {
+                // Apply Move
+                // We need to find the actual piece object
+                const realPiece = pieces.find(p => p.id === bestMove.pieceId);
+                if (realPiece) {
+                    selectedPiece = realPiece; // Visually select briefly? 
+                    // Execute move directly
+                    executeMove(bestMove.dx, bestMove.dy);
+                }
+            } else {
+                // No moves? pass? (shouldn't happen usually)
+                endTurn();
+            }
+            isCpuThinking = false;
+        }
+
+        function getAllValidMoves(pList, player) {
+            const moves = [];
+            const myPieces = pList.filter(p => p.owner === player);
+            const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+
+            myPieces.forEach(p => {
+                dirs.forEach(d => {
+                    const res = simulateMove(pList, pList.indexOf(p), d[0], d[1]);
+                    if (res.steps > 0) {
+                        // Must store piece ID to map back
+                        moves.push({ pieceId: p.id, dx: d[0], dy: d[1], endX: res.targetX, endY: res.targetY });
+                    }
+                });
+            });
+            return moves;
+        }
+
+        // Lv 1: Random
+        function getRandomMove(player) {
+            const moves = getAllValidMoves(pieces, player);
+            if (moves.length === 0) return null;
+            return moves[Math.floor(Math.random() * moves.length)];
+        }
+
+        // Lv 2: Heuristic (Greedy for Center, Avoid Enemy Win)
+        function getHeuristicMove(player) {
+            const moves = getAllValidMoves(pieces, player);
+            if (moves.length === 0) return null;
+
+            // Simple Score: 
+            // +1000 if Win
+            // +100 if Parent gets closer to center
+            // -1000 if allows opponent win next turn (1-ply lookahead)
+
+            let bestScore = -Infinity;
+            let bestMoves = [];
+
+            const center = Math.floor(BOARD_SIZE / 2);
+
+            for (let m of moves) {
+                let score = 0;
+
+                // Sim State
+                const simPieces = cloneState(pieces);
+                const pIndex = simPieces.findIndex(p => p.id === m.pieceId);
+                const p = simPieces[pIndex];
+
+                p.gridX = m.endX;
+                p.gridY = m.endY;
+
+                // Check Win
+                if (p.type === TYPES.PARENT && p.gridX === center && p.gridY === center) {
+                    score += 10000;
+                }
+
+                // Distance to center (Parent)
+                if (p.type === TYPES.PARENT) {
+                    const distBefore = Math.abs(pieces.find(orig => orig.id === m.pieceId).gridX - center) + Math.abs(pieces.find(orig => orig.id === m.pieceId).gridY - center);
+                    const distAfter = Math.abs(m.endX - center) + Math.abs(m.endY - center);
+                    if (distAfter < distBefore) score += 50;
+                }
+
+                // Safety Check (Opponent Win) - Shallow check
+                // If I make this move, can opponent win immediately?
+                const oppMoves = getAllValidMoves(simPieces, player === PLAYERS.P1 ? PLAYERS.P2 : PLAYERS.P1);
+                for (let om of oppMoves) {
+                    const opP = simPieces.find(px => px.id === om.pieceId); // note: using simPieces state
+                    // If opP is parent and reaches center
+                    if (opP.type === TYPES.PARENT && om.endX === center && om.endY === center) {
+                        score -= 5000; // DANGER
+                        break;
+                    }
+                }
+
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMoves = [m];
+                } else if (score === bestScore) {
+                    bestMoves.push(m);
+                }
+            }
+
+            return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+        }
+
+        // Lv 3: Minimax
+        function getMinimaxMove(player, depth) {
+            // Standard Minimax with Alpha-Beta
+            let bestScore = -Infinity;
+            let bestMove = null;
+            let alpha = -Infinity;
+            let beta = Infinity;
+
+            const moves = getAllValidMoves(pieces, player);
+
+            for (let m of moves) {
+                const simPieces = cloneState(pieces);
+                const pIndex = simPieces.findIndex(p => p.id === m.pieceId);
+                simPieces[pIndex].gridX = m.endX;
+                simPieces[pIndex].gridY = m.endY;
+
+                // Check Immediate Win
+                const winner = checkWin(simPieces);
+                if (winner === player) return m; // Win now!
+
+                const score = minimax(simPieces, depth - 1, false, player, alpha, beta);
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestMove = m;
+                }
+                alpha = Math.max(alpha, bestScore);
+            }
+            return bestMove;
+        }
+
+        function minimax(currentPieces, depth, isMaximizing, myPlayer, alpha, beta) {
+            const winner = checkWin(currentPieces);
+            if (winner === myPlayer) return 10000 + depth;
+            if (winner && winner !== myPlayer) return -10000 - depth;
+            if (depth === 0) return evaluateBoard(currentPieces, myPlayer);
+
+            const currentPlayer = isMaximizing ? myPlayer : (myPlayer === PLAYERS.P1 ? PLAYERS.P2 : PLAYERS.P1);
+            const moves = getAllValidMoves(currentPieces, currentPlayer);
+
+            if (moves.length === 0) return 0; // Stalemate?
+
+            if (isMaximizing) {
+                let maxEval = -Infinity;
+                for (let m of moves) {
+                    const nextPieces = cloneState(currentPieces);
+                    const pIndex = nextPieces.findIndex(p => p.id === m.pieceId);
+                    nextPieces[pIndex].gridX = m.endX;
+                    nextPieces[pIndex].gridY = m.endY;
+
+                    const eval = minimax(nextPieces, depth - 1, false, myPlayer, alpha, beta);
+                    maxEval = Math.max(maxEval, eval);
+                    alpha = Math.max(alpha, eval);
+                    if (beta <= alpha) break;
+                }
+                return maxEval;
+            } else {
+                let minEval = Infinity;
+                for (let m of moves) {
+                    const nextPieces = cloneState(currentPieces);
+                    const pIndex = nextPieces.findIndex(p => p.id === m.pieceId);
+                    nextPieces[pIndex].gridX = m.endX;
+                    nextPieces[pIndex].gridY = m.endY;
+
+                    const eval = minimax(nextPieces, depth - 1, true, myPlayer, alpha, beta);
+                    minEval = Math.min(minEval, eval);
+                    beta = Math.min(beta, eval);
+                    if (beta <= alpha) break;
+                }
+                return minEval;
+            }
+        }
+
+        function evaluateBoard(pList, player) {
+            const center = Math.floor(BOARD_SIZE / 2);
+            let score = 0;
+
+            pList.forEach(p => {
+                if (p.type === TYPES.PARENT) {
+                    const dist = Math.abs(p.gridX - center) + Math.abs(p.gridY - center);
+                    // Closer is better for me, worse for enemy
+                    if (p.owner === player) score += (10 - dist) * 10;
+                    else score -= (10 - dist) * 10;
+                }
+            });
+            // Maybe add mobility score?
+            return score;
+        }
+
+
+        /**
+         * Core Move Execution
+         */
+        function executeMove(dx, dy) {
+            // At this point we assume selectedPiece and valid direction (or verified by logic)
+            // But we should reuse the "Slide Raycast" logic to be safe and consistent.
+            if (!selectedPiece) return;
+
+            let targetX = selectedPiece.gridX;
+            let targetY = selectedPiece.gridY;
+            let steps = 0;
+
+            while (true) {
+                let nextX = targetX + dx;
+                let nextY = targetY + dy;
+                if (nextX < 0 || nextX >= BOARD_SIZE || nextY < 0 || nextY >= BOARD_SIZE) break;
+                if (getPieceAt(nextX, nextY)) break;
+                targetX = nextX;
+                targetY = nextY;
+                steps++;
+            }
+
+            if (steps > 0) {
+                selectedPiece.gridX = targetX;
+                selectedPiece.gridY = targetY;
+                playSound('slide');
+                endTurn();
+            }
+        }
+
+
+        /**
+         * Input & Loop Updates
+         */
+        function attemptMove(dx, dy) {
+            // Only allow input if Human Turn
+            if (gameOver || isAnimating || isCpuThinking) return;
+
+            // If PvE, P2 is CPU. Block input if turn == P2
+            if (currentMode !== MODES.PVP && turn === PLAYERS.P2) return;
+
+            // Use shared execute
+            if (selectedPiece) {
+                executeMove(dx, dy);
+            }
+        }
+
+        function endTurn() {
+            isAnimating = true;
+            selectedPiece = null;
+            isDragging = false;
+            updateButtons();
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        function update() {
+            let moving = false;
+            pieces.forEach(p => {
+                const speed = ANIMATION_SPEED;
+                const diffX = p.gridX - p.vizX;
+                const diffY = p.gridY - p.vizY;
+
+                if (Math.abs(diffX) > 0.01 || Math.abs(diffY) > 0.01) {
+                    p.vizX += diffX * speed;
+                    p.vizY += diffY * speed;
+                    moving = true;
+                } else {
+                    p.vizX = p.gridX;
+                    p.vizY = p.gridY;
+                }
+            });
+
+            if (isAnimating && !moving) {
+                isAnimating = false;
+
+                // Winner Check
+                if (checkWinCondition()) {
+                    return;
+                }
+
+                // Switch Turn
+                turn = (turn === PLAYERS.P1) ? PLAYERS.P2 : PLAYERS.P1;
+                updateStatus();
+
+                // If CPU turn, trigger it
+                if (currentMode !== MODES.PVP && turn === PLAYERS.P2 && !gameOver) {
+                    processCpuTurn();
+                }
+            }
+        }
+
+        function checkWinCondition() {
+            const center = Math.floor(BOARD_SIZE / 2);
+            const occupant = getPieceAt(center, center);
+            if (occupant && occupant.type === TYPES.PARENT) {
+                endGame(occupant.owner);
+                return true;
+            }
+            return false;
+        }
+
+        function endGame(winner) {
+            gameOver = true;
+            const msg = winner === PLAYERS.P1 ? "プレイヤー1の勝利！" : "プレイヤー2の勝利！";
+            document.getElementById('modal-title').innerText = msg;
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function updateStatus(override) {
+            const el = document.getElementById('status-text');
+            if (override) {
+                el.innerText = override;
+                return;
+            }
+            if (turn === PLAYERS.P1) {
+                el.style.color = COLOR_P1;
+                el.innerText = "プレイヤー1 (赤) のターン";
+            } else {
+                el.style.color = COLOR_P2;
+                el.innerText = (currentMode === MODES.PVP) ? "プレイヤー2 (青) のターン" : "CPU待機中...";
+            }
+        }
+
+        function getPieceAt(gx, gy) {
+            return pieces.find(p => p.gridX === gx && p.gridY === gy);
+        }
+
+        function setupInputs() {
+            // Mouse
+            canvas.addEventListener('mousedown', (e) => {
+                handlePointerDown(e);
+                isDragging = true;
+            });
+            canvas.addEventListener('mousemove', (e) => {
+                if (isDragging && selectedPiece) {
+                    // Drag Logic for Mouse
+                    handleDragInput(e.clientX, e.clientY);
+                }
+            });
+            canvas.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+            canvas.addEventListener('mouseleave', () => {
+                isDragging = false;
+            });
+
+            // Touch
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const t = e.changedTouches[0];
+                touchStartX = t.clientX;
+                touchStartY = t.clientY;
+                handlePointerDown(t);
+                // isDragging is mostly for mouse, touch uses gestures but can follow move too
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                // Optional: Realtime drag follow (advanced), or just swipe detection
+                // Current spec: Swipe
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', (e) => {
+                e.preventDefault();
+                const t = e.changedTouches[0];
+                const dx = t.clientX - touchStartX;
+                const dy = t.clientY - touchStartY;
+                if (selectedPiece && Math.max(Math.abs(dx), Math.abs(dy)) > MIN_SWIPE_DIST) {
+                    handleSwipe(dx, dy);
+                }
+            }, { passive: false });
+        }
+
+        function handleDragInput(x, y) {
+            // If dragged enough from center of piece?
+            if (!selectedPiece) return;
+
+            const rect = canvas.getBoundingClientRect();
+            const cx = (selectedPiece.vizX * cellSize) + (cellSize / 2) + rect.left;
+            const cy = (selectedPiece.vizY * cellSize) + (cellSize / 2) + rect.top;
+
+            // Scale for canvas size
+            const scaleX = rect.width / canvas.width;
+            const scaleY = rect.height / canvas.height;
+
+            // Real screen coords of piece center
+            const pieceScreenX = rect.left + (selectedPiece.vizX * cellSize / 2); // Wait, canvas width is doubled!
+            // Simply:
+            // Grid -> Canvas Coords -> Screen Coords
+            const gx = selectedPiece.gridX;
+            const gy = selectedPiece.gridY;
+
+            // Calculate drag vector
+            // For simplicity with mouse, we can just use the startPos of the click (pointerDown) 
+            // but we can also use current mouse vs center of piece.
+            // Let's use standard swipe logic behavior for mouse drag:
+            // If mouse goes > MIN_DIST from start...
+            // But we need to know start of drag.
+        }
+
+        // Improved PointerDown with Drag Start tracking
+        let dragStartX = 0;
+        let dragStartY = 0;
+
+        function handlePointerDown(e) {
+            if (gameOver || isAnimating || isCpuThinking) return;
+            if (currentMode !== MODES.PVP && turn === PLAYERS.P2) return;
+
+            dragStartX = e.clientX; // For mouse drag
+            dragStartY = e.clientY;
+
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+            const gx = Math.floor(x / cellSize);
+            const gy = Math.floor(y / cellSize);
+
+            const p = getPieceAt(gx, gy);
+            if (p && p.owner === turn) {
+                selectedPiece = p;
+                playSound('select');
+                updateButtons();
+            } else if (selectedPiece) {
+                const dx = gx - selectedPiece.gridX;
+                const dy = gy - selectedPiece.gridY;
+                if (Math.abs(dx) + Math.abs(dy) === 1) {
+                    // Click Neighbor
+                    attemptMove(dx, dy);
+                } else {
+                    if (!p) selectedPiece = null;
+                    updateButtons();
+                }
+            }
+        }
+
+        // Add Mouse Drag support via existing handleDragInput hooks
+        function handleDragInput(currX, currY) {
+            if (isAnimating) return;
+            const dx = currX - dragStartX;
+            const dy = currY - dragStartY;
+
+            if (Math.max(Math.abs(dx), Math.abs(dy)) > MIN_SWIPE_DIST) {
+                handleSwipe(dx, dy);
+                isDragging = false; // Trigger once
+            }
+        }
+
+        function handleSwipe(dx, dy) {
+            if (Math.abs(dx) > Math.abs(dy)) {
+                if (dx > 0) attemptMove(1, 0);
+                else attemptMove(-1, 0);
+            } else {
+                if (dy > 0) attemptMove(0, 1);
+                else attemptMove(0, -1);
+            }
+        }
+
+        function handleDirectionBtn(id) {
+            switch (id) {
+                case 'btn-up': attemptMove(0, -1); break;
+                case 'btn-down': attemptMove(0, 1); break;
+                case 'btn-left': attemptMove(-1, 0); break;
+                case 'btn-right': attemptMove(1, 0); break;
+            }
+        }
+
+        function updateButtons() {
+            const btns = document.querySelectorAll('.d-btn');
+            const active = selectedPiece && !isAnimating && !isCpuThinking;
+            if (active) {
+                btns.forEach(b => b.classList.remove('disabled'));
+            } else {
+                btns.forEach(b => b.classList.add('disabled'));
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--board-bg');
+            ctx.fillRect(0, 0, width, height);
+
+            // Grid
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = '#2f354b';
+            for (let x = 0; x < BOARD_SIZE; x++) {
+                for (let y = 0; y < BOARD_SIZE; y++) {
+                    const px = x * cellSize;
+                    const py = y * cellSize;
+                    ctx.fillStyle = '#1f2335';
+                    ctx.fillRect(px + 2, py + 2, cellSize - 4, cellSize - 4);
+
+                    // Center
+                    if (x === Math.floor(BOARD_SIZE / 2) && y === Math.floor(BOARD_SIZE / 2)) {
+                        ctx.fillStyle = '#2a2f45';
+                        ctx.fillRect(px + 5, py + 5, cellSize - 10, cellSize - 10);
+                        ctx.strokeStyle = '#ffd700';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(px + 10, py + 10, cellSize - 20, cellSize - 20);
+                    }
+                }
+            }
+
+            // Highlight
+            if (selectedPiece && !gameOver) {
+                const px = selectedPiece.vizX * cellSize;
+                const py = selectedPiece.vizY * cellSize;
+                ctx.fillStyle = 'rgba(122, 162, 247, 0.2)';
+                ctx.fillRect(px, py, cellSize, cellSize);
+                drawArrows(selectedPiece.gridX, selectedPiece.gridY);
+            }
+
+            // Pieces
+            pieces.forEach(p => drawPiece(p));
+        }
+
+        function drawArrows(gx, gy) {
+            if (gameOver || isAnimating) return;
+            const directions = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }];
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+            directions.forEach(d => {
+                const nextX = gx + d.dx;
+                const nextY = gy + d.dy;
+                if (nextX >= 0 && nextX < BOARD_SIZE && nextY >= 0 && nextY < BOARD_SIZE && !getPieceAt(nextX, nextY)) {
+                    const cx = gx * cellSize + cellSize / 2 + (d.dx * cellSize * 0.4);
+                    const cy = gy * cellSize + cellSize / 2 + (d.dy * cellSize * 0.4);
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, cellSize * 0.08, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+        }
+
+        function drawPiece(p) {
+            const cx = p.vizX * cellSize + cellSize / 2;
+            const cy = p.vizY * cellSize + cellSize / 2;
+            const size = cellSize * 0.4;
+
+            ctx.beginPath();
+            ctx.arc(cx, cy + 5, size, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(cx, cy, size, 0, Math.PI * 2);
+            ctx.fillStyle = (p.owner === PLAYERS.P1) ? COLOR_P1 : COLOR_P2;
+            if (p.owner !== turn && !gameOver) {
+                // dimmed manually
+                // ctx.fillStyle = adjustColor... 
+            }
+            ctx.fill();
+
+            if (p.type === TYPES.PARENT) {
+                ctx.lineWidth = 4;
+                ctx.strokeStyle = '#fff';
+                ctx.stroke();
+                ctx.fillStyle = '#fff';
+                ctx.font = `${size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('★', cx, cy + 2);
+            }
+        }
+
+        function playSound(type) {/* placeholder */ }
+    </script>
+</body>
+
+</html>
