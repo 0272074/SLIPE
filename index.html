@@ -358,7 +358,7 @@
             const availHeight = wrapper.clientHeight;
             // const size = Math.min(wrapper.clientWidth, availHeight);
             // Be safe
-            const size = Math.min(wrapper.clientWidth, Math.min(availHeight, window.innerHeight * 0.55));
+            const size = Math.min(wrapper.clientWidth, availHeight);
 
             canvas.width = size * 2; // Retina
             canvas.height = size * 2;

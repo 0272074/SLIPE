@@ -1,0 +1,5 @@
+{
+  "artifactType": "ARTIFACT_TYPE_IMPLEMENTATION_PLAN",
+  "summary": "SLIPEゲームのレイアウト修正計画\n4:3ディスプレイなどの特定の画面比率で盤面が過度に小さくなる問題を修正するため、\nresize関数のサイズ計算ロジックを変更します。",
+  "updatedAt": "2026-01-31T08:49:51.989604100Z"
+}
